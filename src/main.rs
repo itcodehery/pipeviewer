@@ -1,6 +1,7 @@
 use clap::{App, Arg};
 use std::env;
-use std::io::{self, ErrorKind, Read, Result, Write};
+use std::fs::File;
+use std::io::{self, BufReader, BufWriter, ErrorKind, Read, Result, Write};
 
 const CHUNK_SIZE: usize = 16 * 1024; // 16kb of Data
 
@@ -25,13 +26,25 @@ fn main() -> Result<()> {
         !env::var("PV_SILENT").unwrap_or_default().is_empty()
     };
 
-    dbg!(infile, outfile, silent);
+    // Heap allocation
+    let mut reader: Box<dyn Read> = if !infile.is_empty() {
+        Box::new(BufReader::new(File::open(infile)?))
+    } else {
+        Box::new(io::stdin())
+    };
+
+    let mut writer: Box<dyn Write> = if !outfile.is_empty() {
+        Box::new(BufWriter::new(File::create(outfile)?))
+    } else {
+        Box::new(io::stdout())
+    };
+
     let mut total_bytes = 0;
     let mut buffer = [0; CHUNK_SIZE];
 
     loop {
         // Read some bytes into the buffer
-        let num_read = match io::stdin().read(&mut buffer) {
+        let num_read = match reader.read(&mut buffer) {
             Ok(0) => break,
             Ok(x) => x,
             Err(_) => break,
@@ -42,7 +55,7 @@ fn main() -> Result<()> {
             eprint!("\r{}", num_read);
         }
 
-        if let Err(e) = io::stdout().write_all(&buffer[..num_read]) {
+        if let Err(e) = writer.write_all(&buffer[..num_read]) {
             if e.kind() == ErrorKind::BrokenPipe {
                 break;
             }
