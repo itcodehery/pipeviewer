@@ -1,8 +1,12 @@
+use std::env;
 use std::io::{self, Read, Write};
 
 const CHUNK_SIZE: usize = 16 * 1024; // 16kb of Data
 
 fn main() {
+    let silent = !env::var("PV_SILENT").unwrap_or_default().is_empty();
+    // Do not use dbg!() for Logging
+    // dbg!(silent);
     let mut total_bytes = 0;
     loop {
         let mut buffer = [0; CHUNK_SIZE];
@@ -15,7 +19,12 @@ fn main() {
 
         total_bytes += num_read;
 
-        eprintln!("num_read: {}", num_read);
         io::stdout().write_all(&buffer[..num_read]).unwrap();
+
+        dbg!(!silent);
+        if !silent {
+            eprintln!("num_read: {}", num_read);
+            eprintln!("total_bytes: {}", total_bytes);
+        }
     }
 }
